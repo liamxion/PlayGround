@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>SEOUL//BLACKOUT</title>
+<style>
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#090a0c;color:#e8f0ed;font-family:"Courier New",monospace}canvas{display:block;width:100%;height:100%;image-rendering:auto}.hud{position:fixed;inset:0;pointer-events:none}.top{position:absolute;left:22px;right:22px;top:18px;display:flex;justify-content:space-between;align-items:flex-start}.brand{font-weight:900;letter-spacing:.12em;font-size:14px;text-shadow:0 2px 8px #000}.brand b{color:#ff3b30}.zone{font-size:10px;margin-top:7px;color:#8eaaa2}.bars{width:220px}.barrow{display:flex;gap:8px;align-items:center;margin-bottom:7px}.label{width:54px;font-size:9px;text-align:right;color:#9fb3ad}.track{height:7px;flex:1;background:#202725;border:1px solid #4b5d57;transform:skewX(-12deg)}.fill{height:100%;background:#d8ff43;box-shadow:0 0 10px #d8ff4388}.fill.hp{background:#ff4d3d}.objectives{position:absolute;left:22px;bottom:72px;width:260px;background:rgba(8,11,11,.78);border-left:2px solid #d8ff43;padding:10px 12px}.objectives h2{margin:0 0 8px;font-size:10px;color:#d8ff43;letter-spacing:.18em}.objective{font-size:11px;margin:5px 0;color:#d3ddd9}.objective.done{text-decoration:line-through;color:#68746f}.objective.done:before{content:"✓  "}.objective:not(.done):before{content:"○  "}.message{position:absolute;left:50%;top:19%;transform:translateX(-50%);font-weight:900;font-size:clamp(18px,3vw,32px);letter-spacing:.12em;text-align:center;text-shadow:0 3px 14px #000;opacity:0;transition:opacity .25s}.message.show{opacity:1}.controls{position:absolute;left:22px;bottom:18px;display:flex;gap:6px}.key{width:31px;height:31px;border:1px solid #70827c;background:rgba(12,16,15,.82);display:grid;place-items:center;font-size:12px;color:#b9c8c3}.action{width:68px;height:68px;border:1px solid #d8ff43;border-radius:50%;position:absolute;right:24px;bottom:28px;display:none;place-items:center;background:rgba(216,255,67,.12);color:#d8ff43;font-size:11px;text-align:center;pointer-events:auto}.joystick{width:112px;height:112px;border:1px solid #71817c;border-radius:50%;position:absolute;left:18px;bottom:18px;background:rgba(12,16,15,.2);display:none;pointer-events:auto}.stick{width:48px;height:48px;border-radius:50%;background:rgba(216,255,67,.22);border:1px solid #d8ff43;position:absolute;left:32px;top:32px}.overlay{position:absolute;inset:0;background:rgba(5,7,8,.86);display:grid;place-items:center;text-align:center;z-index:5}.overlay.hidden{display:none}.panel{max-width:560px;padding:28px}.eyebrow{color:#d8ff43;font-size:11px;letter-spacing:.28em;margin-bottom:12px}.panel h1{font-size:clamp(38px,8vw,84px);line-height:.82;margin:0 0 18px;letter-spacing:-.08em}.panel h1 em{display:block;font-style:normal;color:#ff4d3d}.panel p{color:#abb9b4;line-height:1.7;font-size:12px}.start{pointer-events:auto;border:1px solid #d8ff43;background:#d8ff43;color:#101310;font-weight:900;letter-spacing:.12em;padding:14px 22px;margin-top:12px}.start:hover{background:#efffb5}.copyright{position:absolute;bottom:8px;right:22px;font-size:8px;color:#4d5a56}@media(pointer:coarse),(max-width:760px){.controls{display:none}.joystick,.action{display:block}.top{left:14px;right:14px}.bars{width:150px}.objectives{left:14px;bottom:140px;width:220px}.brand{font-size:11px}.copyright{display:none}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="hud">
+  <div class="top"><div><div class="brand">SEOUL//<b>BLACKOUT</b></div><div class="zone" id="zone">DISTRICT 01 · NOSTALGIA</div></div><div class="bars"><div class="barrow"><span class="label">HULL</span><div class="track"><div id="hp" class="fill hp" style="width:100%"></div></div></div><div class="barrow"><span class="label">CHARGE</span><div class="track"><div id="charge" class="fill" style="width:100%"></div></div></div></div></div>
+  <div class="objectives"><h2>FIELD ORDERS</h2><div id="o1" class="objective">Reach Gangnam blackout zone</div><div id="o2" class="objective">Destroy 6 machine units</div><div id="o3" class="objective">Locate the central relay</div></div>
+  <div id="message" class="message">SYSTEM BREACH</div>
+  <div class="controls"><div class="key">W</div><div class="key">A</div><div class="key">S</div><div class="key">D</div><div class="key">·</div></div>
+  <div class="joystick" id="joystick"><div class="stick" id="stick"></div></div>
+  <button class="action" id="shoot">FIRE</button>
+  <div class="copyright">OPERATION ZERO-DAY // 07:12 KST</div>
+</div>
+<div id="overlay" class="overlay"><div class="panel"><div class="eyebrow">SYSTEM ERROR // 2049</div><h1>SEOUL <em>BLACKOUT</em></h1><p>The machine network has seized the city.<br>Cross the neon ruins. Break the patrol. Find the relay.</p><button id="start" class="start">ENTER THE DISTRICT</button></div></div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W,H,scale=1,last=0,running=false,won=false;
+const world={w:2200,h:1400};
+const player={x:180,y:1120,r:14,vx:0,vy:0,hp:100,charge:100,angle:-.5,fireCd:0,inv:0};
+const keys={},bullets=[],particles=[],enemies=[],pickups=[];
+let kills=0,relay=null,screenShake=0,time=0;
+function resize(){W=innerWidth;H=innerHeight;canvas.width=W*devicePixelRatio;canvas.height=H*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)}addEventListener('resize',resize);resize();
+for(let i=0;i<18;i++)enemies.push({x:500+i*95+(i%3)*35,y:850-(i%5)*115,r:17,hp:3,phase:i*.8,shoot:0,alert:false});
+enemies.push({x:1900,y:350,r:30,hp:12,phase:2,shoot:0,alert:false,elite:true});
+relay={x:1840,y:270,r:28,active:true};
+function addParticles(x,y,n,c){for(let i=0;i<n;i++){let a=Math.random()*6.28,s=Math.random()*220;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.3+Math.random()*.7,c,size:1+Math.random()*3})}}
+function start(){document.getElementById('overlay').classList.add('hidden');running=true;won=false;player.hp=100;player.x=180;player.y=1120;kills=0;bullets.length=0;particles.length=0;document.getElementById('o1').className='objective';document.getElementById('o2').className='objective';document.getElementById('o3').className='objective';message('DISTRICT 01',1300)}
+document.getElementById('start').onclick=start;
+function message(text,d=1000){const m=document.getElementById('message');m.textContent=text;m.classList.add('show');clearTimeout(message.t);message.t=setTimeout(()=>m.classList.remove('show'),d)}
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' '||e.key.toLowerCase()==='j')shoot()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+canvas.addEventListener('pointerdown',e=>{const rect=canvas.getBoundingRect?.()});
+let stickVec={x:0,y:0},stickId=null;
+const joy=document.getElementById('joystick'),stick=document.getElementById('stick');
+joy.addEventListener('pointerdown',e=>{stickId=e.pointerId;joy.setPointerCapture(stickId);updateStick(e)});joy.addEventListener('pointermove',e=>{if(e.pointerId===stickId)updateStick(e)});joy.addEventListener('pointerup',()=>{stickId=null;stickVec.x=stickVec.y=0;stick.style.transform='translate(0,0)'});
+function updateStick(e){const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy,l=Math.hypot(dx,dy);l=Math.max(l,1);if(l>34){dx=dx/l*34;dy=dy/l*34}stickVec.x=dx/34;stickVec.y=dy/34;stick.style.transform=`translate(${dx}px,${dy}px)`}
+document.getElementById('shoot').addEventListener('pointerdown',e=>{e.preventPrevent;shoot()});
+function shoot(){if(!running||player.fireCd>0||player.charge<3)return;player.fireCd=.12;player.charge-=3;bullets.push({x:player.x+Math.cos(player.angle)*20,y:player.y+Math.sin(player.angle)*20,vx:Math.cos(player.angle)*650,vy:Math.sin(player.angle)*650,life:.9,enemy:false});addParticles(player.x+Math.cos(player.angle)*20,player.y+Math.sin(player.angle)*20,3,'#d8ff43')}
+function update(dt){if(!running)return;time+=dt;player.fireCd-=dt;player.inv-=dt;player.charge=Math.min(100,player.charge+10*dt);let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+stickVec.x,dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+stickVec.y;if(dx||dy){let l=Math.hypot(dx,dy);dx/=l;dy/=l;player.vx=dx*210;player.vy=dy*210}else{player.vx*=.82;player.vy*=.82}let nx=player.x+player.vx*dt,ny=player.y+player.vy*dt;if(!blocked(nx,player.y))player.x=nx;if(!blocked(player.x,ny))player.y=ny;player.x=Math.max(35,Math.min(world.w-35,player.x));player.y=Math.max(35,Math.min(world.h-35,player.y));
+if(dx||dy)player.angle=Math.atan2(dy,dx);else if(keys.j||keys[' '])shoot();if(keys.j||keys[' '])shoot();if(player.x>1650&&document.getElementById('o1').className!=='objective done')document.getElementById('o1').className='objective done';
+for(const e of enemies){if(e.hp<=0)continue;const dxp=player.x-e.x,dyp=player.y-e.y,dist=Math.hypot(dxp,dyp);if(dist<280){e.alert=true;e.shoot-=dt;if(e.shoot<=0){e.shoot=e.elite?1.1:1.8+Math.random();let a=Math.atan2(dyp,dxp);bullets.push({x:e.x,y:e.y,vx:Math.cos(a)*300,vy:Math.sin(a)*300,life:2,enemy:true});}}if(e.alert){e.x+=dxp/dist* (e.elite?42:26)*dt;e.y+=dyp/dist*(e.elite?42:26)*dt}else{e.x+=Math.cos(time*.5+e.phase)*8*dt;e.y+=Math.sin(time*.5+e.phase)*8*dt}}
+for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(b.life<=0||blocked(b.x,b.y)){bullets.splice(i,1);continue}if(!b.enemy){for(const e of enemies){if(e.hp>0&&Math.hypot(b.x-e.x,b.y-e.y)<e.r){e.hp--;bullets.splice(i,1);addParticles(b.x,b.y,7,'#ff4d3d');if(e.hp<=0){kills++;addParticles(e.x,e.y,28,'#ff7a42');if(kills===6)document.getElementById('o2').className='objective done'}break}}}else if(Math.hypot(b.x-player.x,b.y-player.y)<player.r+3){bullets.splice(i,1);if(player.inv<=0){player.hp-=eDistBullet(b)?10:12;player.inv=.5;screenShake=8;addParticles(player.x,player.y,12,'#ff3b30')}}}
+for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;p.life-=dt;if(p.life<=0)particles.splice(i,1)}
+if(Math.hypot(player.x-relay.x,player.y-relay.y)<75){document.getElementById('o3').className='objective done';if(kills>=6&&!won){won=true;running=false;document.querySelector('.eyebrow').textContent='NETWORK RESTORED';document.querySelector('.panel h1').innerHTML='SEOUL <em>FREE?</em>';document.querySelector('.panel p').innerHTML='The relay is dark.<br>But the city is listening.';document.getElementById('start').textContent='RUN AGAIN';document.getElementById('overlay').classList.remove('hidden')}}
+if(player.hp<=0){running=false;document.querySelector('.eyebrow').textContent='SIGNAL LOST';document.querySelector('.panel h1').innerHTML='UNIT <em>OFFLINE</em>';document.querySelector('.panel p').innerHTML='The machines found you in the dark.';document.getElementById('start').textContent='RECONNECT';document.getElementById('overlay').classList.remove('hidden')}
+document.getElementById('hp').style.width=Math.max(0,player.hp)+'%';document.getElementById('charge').style.width=player.charge+'%';document.getElementById('zone').textContent=player.x>1500?'DISTRICT 01 · CENTRAL RELAY':'DISTRICT 01 · NOSTALGIA'}
+function eDistBullet(b){return true}
+function blocked(x,y){for(const r of buildings){if(x>r.x&&x<r.x+r.w&&y>r.y&&y<r.y+r.h)return true}return false}
+const buildings=[];
+for(let gx=0;gx<world.w;gx+=300)for(let gy=0;gy<world.h;gy+=260)if((gx>120&&gx<2100)||(gy<300)||(gy>1050)){if(Math.random()<.72)buildings.push({x:gx+35,y:gy+35,w:190,h:140})}
+function draw(){ctx.clearRect(0,0,W,H);const camx=Math.max(0,Math.min(world.w-W,player.x-W/2)),camy=Math.max(0,Math.min(world.h-H,player.y-H/2));ctx.save();ctx.translate(-camx+(Math.random()-.5)*screenShake,-camy+(Math.random()-.5)*screenShake);screenShake*=.85;
+ctx.fillStyle='#111615';ctx.fillRect(0,0,world.w,world.h);ctx.strokeStyle='#26312e';ctx.lineWidth=2;for(let x=0;x<world.w;x+=100){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,world.h);ctx.stroke()}for(let y=0;y<world.h;y+=100){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(world.w,y);ctx.stroke()}
+ctx.fillStyle='#d8ff43';ctx.globalAlpha=.08;for(let y=0;y<world.h;y+=260){ctx.fillRect(0,y+25,world.w,3)}ctx.globalAlpha=1;
+for(const r of buildings){ctx.fillStyle='#1d2523';ctx.fillRect(r.x,r.y,r.w,r.h);ctx.strokeStyle='#35423e';ctx.strokeRect(r.x,r.y,r.w,r.h);ctx.fillStyle='#33413d';for(let y=r.y+18;y<r.y+r.h-10;y+=28)for(let x=r.x+18;x<r.x+r.w-10;x+=32){if((x+y)%3<1.3)ctx.fillStyle='#d7a84a';else ctx.fillStyle='#26332f';ctx.fillRect(x,y,13,8)}}
+ctx.fillStyle='#ff3b30';ctx.globalAlpha=.7;ctx.fillRect(130,960,9,200);ctx.fillRect(130,960,260,9);ctx.globalAlpha=1;
+// Seoul silhouettes
+ctx.fillStyle='#0d1211';for(let i=0;i<10;i++){const x=220+i*210,y=80+(i%3)*20;ctx.fillRect(x,y,150,220);ctx.beginPath();ctx.moveTo(x+30,y);ctx.lineTo(x+75,y-35);ctx.lineTo(x+120,y);ctx.fill()} 
+// Relay
+ctx.save();ctx.translate(relay.x,relay.y);ctx.rotate(time*.35);ctx.strokeStyle='#d8ff43';ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,0,relay.r,0,6.28);ctx.stroke();ctx.rotate(-time*.7);ctx.strokeStyle='#ff4d3d';ctx.beginPath();ctx.moveTo(-38,0);ctx.lineTo(38,0);ctx.moveTo(0,-38);ctx.lineTo(0,38);ctx.stroke();ctx.restore();ctx.fillStyle='#d8ff43';ctx.font='9px Courier New';ctx.fillText('CENTRAL RELAY',relay.x-42,relay.y+48);
+for(const e of enemies){if(e.hp<=0)continue;ctx.save();ctx.translate(e.x,e.y);ctx.rotate(time*.8+e.phase);ctx.fillStyle=e.elite?'#ff4d3d':'#aebbb7';ctx.beginPath();ctx.moveTo(0,-e.r);ctx.lineTo(e.r*.8,-e.r*.25);ctx.lineTo(e.r*.55,e.r*.8);ctx.lineTo(-e.r*.55,e.r*.8);ctx.lineTo(-e.r*.8,-e.r*.25);ctx.closePath();ctx.fill();ctx.fillStyle='#101313';ctx.beginPath();ctx.arc(0,0,e.r*.48,0,6.28);ctx.fill();ctx.fillStyle='#ff3b30';ctx.fillRect(-4,-4,8,8);ctx.restore()}
+for(const b of bullets){ctx.fillStyle=b.enemy?'#ff4d3d':'#d8ff43';ctx.shadowBlur=12;ctx.shadowColor=ctx.fillStyle;ctx.beginPath();ctx.arc(b.x,b.y,3,0,6.28);ctx.fill();ctx.shadowBlur=0}
+for(const p of particles){ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,p.size,p.size)}ctx.globalAlpha=1;
+ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.angle);ctx.fillStyle=player.inv>0?'#fff':'#d8ff43';ctx.beginPath();ctx.moveTo(18,0);ctx.lineTo(-10,-12);ctx.lineTo(-6,0);ctx.lineTo(-10,12);ctx.closePath();ctx.fill();ctx.fillStyle='#101313';ctx.fillRect(-7,-5,10,10);ctx.restore();
+ctx.restore();
+// vignette
+const g=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.25,W/2,H/2,Math.max(W,H)*.72);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.72)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
+function loop(t){let dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+</script>
+</body></html>
